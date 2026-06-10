@@ -1,0 +1,729 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LAN Chat</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  :root {
+    --bg-dark:    #0e0f13;
+    --bg-sidebar: #15171d;
+    --bg-main:    #1a1d24;
+    --bg-input:   #22262f;
+    --bg-msg:     #1e2128;
+    --accent:     #7c6af7;
+    --accent-dim: #3d3473;
+    --text:       #e2e4ea;
+    --text-muted: #7a7f91;
+    --text-dim:   #4a4f61;
+    --online:     #3dd68c;
+    --system:     #f5a623;
+    --border:     #2a2d38;
+    --self-bg:    #1f1d3a;
+    --radius:     12px;
+  }
+
+  body {
+    font-family: 'Inter', sans-serif;
+    background: var(--bg-dark);
+    color: var(--text);
+    height: 100vh;
+    display: flex;
+    overflow: hidden;
+  }
+
+  /* ── Sidebar ── */
+  #sidebar {
+    width: 240px;
+    min-width: 240px;
+    background: var(--bg-sidebar);
+    display: flex;
+    flex-direction: column;
+    border-right: 1px solid var(--border);
+  }
+
+  #sidebar-header {
+    padding: 18px 16px 14px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  #sidebar-header h1 {
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--text);
+    letter-spacing: .3px;
+  }
+
+  #sidebar-header p {
+    font-size: 11px;
+    color: var(--text-muted);
+    margin-top: 2px;
+  }
+
+  .section-label {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 1.2px;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    padding: 14px 16px 6px;
+  }
+
+  #room-list {
+    flex: 1;
+    overflow-y: auto;
+    padding: 0 8px;
+  }
+
+  .room-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    cursor: pointer;
+    color: var(--text-muted);
+    font-size: 14px;
+    font-weight: 500;
+    transition: background .15s, color .15s;
+  }
+
+  .room-item:hover { background: var(--bg-input); color: var(--text); }
+  .room-item.active { background: var(--accent-dim); color: var(--text); }
+
+  .room-item .hash { color: var(--text-dim); font-size: 16px; }
+  .room-item.active .hash { color: var(--accent); }
+
+  .room-count {
+    margin-left: auto;
+    font-size: 11px;
+    background: var(--bg-input);
+    padding: 1px 6px;
+    border-radius: 10px;
+    color: var(--text-muted);
+  }
+
+  #new-room-wrap {
+    padding: 8px 8px 16px;
+    border-top: 1px solid var(--border);
+  }
+
+  #new-room-wrap input {
+    width: 100%;
+    background: var(--bg-input);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    font-size: 13px;
+    padding: 7px 10px;
+    outline: none;
+    margin-bottom: 6px;
+  }
+
+  #new-room-wrap input::placeholder { color: var(--text-dim); }
+  #new-room-wrap input:focus { border-color: var(--accent); }
+
+  #btn-create {
+    width: 100%;
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    padding: 7px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: opacity .15s;
+  }
+
+  #btn-create:hover { opacity: .85; }
+
+  /* ── Üye listesi ── */
+  #members-panel {
+    width: 180px;
+    min-width: 180px;
+    background: var(--bg-sidebar);
+    border-left: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+  }
+
+  #members-panel .section-label { padding: 16px 14px 8px; }
+
+  #member-list {
+    flex: 1;
+    overflow-y: auto;
+    padding: 0 10px;
+  }
+
+  .member-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 6px;
+    border-radius: 6px;
+    font-size: 13px;
+    color: var(--text-muted);
+  }
+
+  .member-item .dot {
+    width: 8px; height: 8px;
+    background: var(--online);
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .member-item.me { color: var(--text); font-weight: 600; }
+
+  /* ── Ana alan ── */
+  #main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    background: var(--bg-main);
+    overflow: hidden;
+  }
+
+  #chat-header {
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 52px;
+  }
+
+  #chat-header .hash-big { font-size: 20px; color: var(--text-dim); }
+  #chat-header h2 { font-size: 15px; font-weight: 700; }
+  #chat-header span { font-size: 12px; color: var(--text-muted); margin-left: 4px; }
+
+  #messages {
+    flex: 1;
+    overflow-y: auto;
+    padding: 16px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  #messages::-webkit-scrollbar { width: 6px; }
+  #messages::-webkit-scrollbar-track { background: transparent; }
+  #messages::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+  /* Mesaj grupları */
+  .msg-group {
+    display: flex;
+    flex-direction: column;
+    margin-top: 10px;
+  }
+
+  .msg-row {
+    display: flex;
+    align-items: flex-end;
+    gap: 10px;
+    max-width: 72%;
+  }
+
+  .msg-row.self { align-self: flex-end; flex-direction: row-reverse; }
+
+  .avatar {
+    width: 32px; height: 32px;
+    border-radius: 50%;
+    background: var(--accent-dim);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 13px; font-weight: 700; color: var(--accent);
+    flex-shrink: 0;
+    margin-bottom: 2px;
+  }
+
+  .msg-row.self .avatar { background: #1f3a2a; color: var(--online); }
+
+  .bubble-wrap { display: flex; flex-direction: column; gap: 2px; }
+  .msg-row.self .bubble-wrap { align-items: flex-end; }
+
+  .sender-name {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--accent);
+    margin-bottom: 2px;
+    padding: 0 4px;
+  }
+
+  .msg-row.self .sender-name { color: var(--online); }
+
+  .bubble {
+    background: var(--bg-msg);
+    border-radius: var(--radius);
+    border-bottom-left-radius: 4px;
+    padding: 8px 12px;
+    font-size: 14px;
+    line-height: 1.5;
+    word-break: break-word;
+    max-width: 100%;
+  }
+
+  .msg-row.self .bubble {
+    background: var(--self-bg);
+    border-radius: var(--radius);
+    border-bottom-right-radius: 4px;
+  }
+
+  .msg-time {
+    font-size: 10px;
+    color: var(--text-dim);
+    padding: 0 4px;
+    margin-top: 1px;
+  }
+
+  .system-msg {
+    text-align: center;
+    font-size: 12px;
+    color: var(--system);
+    padding: 4px 0;
+    opacity: .75;
+  }
+
+  /* Input alanı */
+  #input-area {
+    padding: 12px 20px 16px;
+    border-top: 1px solid var(--border);
+  }
+
+  #input-wrap {
+    display: flex;
+    align-items: center;
+    background: var(--bg-input);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 0 12px;
+    transition: border-color .15s;
+  }
+
+  #input-wrap:focus-within { border-color: var(--accent); }
+
+  #msg-input {
+    flex: 1;
+    background: transparent;
+    border: none;
+    outline: none;
+    color: var(--text);
+    font-size: 14px;
+    font-family: inherit;
+    padding: 11px 0;
+    resize: none;
+  }
+
+  #msg-input::placeholder { color: var(--text-dim); }
+
+  #send-btn {
+    background: var(--accent);
+    border: none;
+    border-radius: 8px;
+    padding: 6px 10px;
+    cursor: pointer;
+    color: #fff;
+    display: flex;
+    align-items: center;
+    transition: opacity .15s;
+  }
+
+  #send-btn:hover { opacity: .85; }
+  #send-btn:disabled { opacity: .3; cursor: default; }
+
+  /* Giriş ekranı */
+  #login-overlay {
+    position: fixed; inset: 0;
+    background: rgba(14,15,19,.92);
+    backdrop-filter: blur(8px);
+    display: flex; align-items: center; justify-content: center;
+    z-index: 100;
+  }
+
+  #login-box {
+    background: var(--bg-sidebar);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 36px 32px;
+    width: 340px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  #login-box h2 { font-size: 22px; font-weight: 700; text-align: center; }
+  #login-box p  { font-size: 13px; color: var(--text-muted); text-align: center; margin-top: -6px; }
+
+  #login-box input {
+    background: var(--bg-input);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    color: var(--text);
+    font-size: 15px;
+    font-family: inherit;
+    padding: 11px 14px;
+    outline: none;
+    width: 100%;
+    transition: border-color .15s;
+  }
+
+  #login-box input:focus { border-color: var(--accent); }
+
+  #login-btn {
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: 10px;
+    padding: 12px;
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: opacity .15s;
+    font-family: inherit;
+  }
+
+  #login-btn:hover { opacity: .88; }
+
+  #error-msg {
+    font-size: 12px;
+    color: #f07070;
+    text-align: center;
+    min-height: 16px;
+  }
+
+  /* Boş durum */
+  #empty-state {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    color: var(--text-dim);
+    gap: 8px;
+  }
+
+  #empty-state svg { opacity: .3; }
+  #empty-state p { font-size: 14px; }
+
+  /* Bağlantı durumu */
+  #conn-status {
+    position: fixed;
+    bottom: 12px; left: 50%;
+    transform: translateX(-50%);
+    background: #f07070;
+    color: #fff;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 6px 16px;
+    border-radius: 20px;
+    display: none;
+    z-index: 200;
+  }
+
+  /* Scrollbar */
+  #room-list::-webkit-scrollbar,
+  #member-list::-webkit-scrollbar { width: 4px; }
+  #room-list::-webkit-scrollbar-thumb,
+  #member-list::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  @media (max-width: 700px) {
+    #members-panel { display: none; }
+    #sidebar { width: 200px; min-width: 200px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- Giriş ekranı -->
+<div id="login-overlay">
+  <div id="login-box">
+    <h2>💬 LAN Chat</h2>
+    <p>Devam etmek için kullanıcı adı girin</p>
+    <input id="login-input" type="text" placeholder="Kullanıcı adı" maxlength="24" autocomplete="off">
+    <div id="error-msg"></div>
+    <button id="login-btn">Giriş Yap</button>
+  </div>
+</div>
+
+<!-- Bağlantı koptu uyarısı -->
+<div id="conn-status">⚠ Bağlantı kesildi — yeniden bağlanılıyor...</div>
+
+<!-- Sidebar: Odalar -->
+<div id="sidebar">
+  <div id="sidebar-header">
+    <h1>💬 LAN Chat</h1>
+    <p id="username-display">—</p>
+  </div>
+  <div class="section-label">Odalar</div>
+  <div id="room-list"></div>
+  <div id="new-room-wrap">
+    <input id="new-room-input" type="text" placeholder="Yeni oda adı..." maxlength="32">
+    <button id="btn-create">+ Oda Oluştur</button>
+  </div>
+</div>
+
+<!-- Ana mesajlaşma alanı -->
+<div id="main">
+  <div id="chat-header">
+    <span class="hash-big">#</span>
+    <h2 id="room-title">Bir oda seçin</h2>
+  </div>
+
+  <div id="messages">
+    <div id="empty-state">
+      <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+        <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+      </svg>
+      <p>Sol taraftan bir odaya katılın</p>
+    </div>
+  </div>
+
+  <div id="input-area">
+    <div id="input-wrap">
+      <input id="msg-input" type="text" placeholder="Mesaj yaz..." maxlength="500" disabled autocomplete="off">
+      <button id="send-btn" disabled>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+          <line x1="22" y1="2" x2="11" y2="13"/>
+          <polygon points="22 2 15 22 11 13 2 9 22 2"/>
+        </svg>
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- Üye listesi -->
+<div id="members-panel">
+  <div class="section-label">Üyeler</div>
+  <div id="member-list"></div>
+</div>
+
+<script>
+  // ── State ──
+  let ws, username, currentRoom;
+  let rooms = {};        // { ad: üye_sayısı }
+  let members = [];      // mevcut odadaki üyeler
+  let reconnectTimer;
+
+  // ── Elementler ──
+  const loginOverlay  = document.getElementById('login-overlay');
+  const loginInput    = document.getElementById('login-input');
+  const loginBtn      = document.getElementById('login-btn');
+  const errorMsg      = document.getElementById('error-msg');
+  const usernameDisp  = document.getElementById('username-display');
+  const roomList      = document.getElementById('room-list');
+  const newRoomInput  = document.getElementById('new-room-input');
+  const btnCreate     = document.getElementById('btn-create');
+  const messages      = document.getElementById('messages');
+  const msgInput      = document.getElementById('msg-input');
+  const sendBtn       = document.getElementById('send-btn');
+  const roomTitle     = document.getElementById('room-title');
+  const memberList    = document.getElementById('member-list');
+  const connStatus    = document.getElementById('conn-status');
+  const emptyState    = document.getElementById('empty-state');
+
+  // ── WebSocket ──
+  function connect() {
+    const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+    ws = new WebSocket(`${proto}://${location.host}/ws`);
+
+    ws.onopen = () => {
+      connStatus.style.display = 'none';
+      clearTimeout(reconnectTimer);
+      if (username) ws.send(JSON.stringify({ type: 'set_username', username }));
+      if (currentRoom) ws.send(JSON.stringify({ type: 'join_room', room: currentRoom }));
+    };
+
+    ws.onmessage = (e) => handleMsg(JSON.parse(e.data));
+
+    ws.onclose = () => {
+      connStatus.style.display = 'block';
+      reconnectTimer = setTimeout(connect, 3000);
+    };
+  }
+
+  function send(obj) {
+    if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(obj));
+  }
+
+  // ── Mesaj işleme ──
+  function handleMsg(data) {
+    const t = data.type;
+
+    if (t === 'welcome') {
+      send({ type: 'list_rooms' });
+    }
+
+    else if (t === 'username_ok') {
+      loginOverlay.style.display = 'none';
+      usernameDisp.textContent = username;
+      send({ type: 'list_rooms' });
+    }
+
+    else if (t === 'error') {
+      errorMsg.textContent = data.msg;
+    }
+
+    else if (t === 'room_list') {
+      rooms = data.rooms || {};
+      renderRooms();
+    }
+
+    else if (t === 'joined') {
+      currentRoom = data.room;
+      members = data.members || [];
+      roomTitle.textContent = data.room;
+      document.getElementById('chat-header').querySelector('h2').textContent = data.room;
+      msgInput.disabled = false;
+      sendBtn.disabled = false;
+      msgInput.placeholder = `#${data.room} kanalına mesaj yaz...`;
+      emptyState && (emptyState.style.display = 'none');
+      renderMembers();
+      renderRooms();
+      send({ type: 'list_rooms' });
+    }
+
+    else if (t === 'left') {
+      currentRoom = null;
+      members = [];
+      msgInput.disabled = true;
+      sendBtn.disabled = true;
+      msgInput.placeholder = 'Mesaj yaz...';
+      roomTitle.textContent = 'Bir oda seçin';
+      messages.innerHTML = '';
+      if (emptyState) { emptyState.style.display = 'flex'; messages.appendChild(emptyState); }
+      renderMembers();
+      send({ type: 'list_rooms' });
+    }
+
+    else if (t === 'message') {
+      appendMessage(data);
+    }
+
+    else if (t === 'system') {
+      appendSystem(data.msg);
+      if (data.members) { members = data.members; renderMembers(); }
+      send({ type: 'list_rooms' });
+    }
+  }
+
+  // ── UI: Odalar ──
+  function renderRooms() {
+    roomList.innerHTML = '';
+    const entries = Object.entries(rooms);
+    if (entries.length === 0) {
+      const el = document.createElement('div');
+      el.style.cssText = 'font-size:12px;color:var(--text-dim);padding:8px 12px;';
+      el.textContent = 'Henüz oda yok';
+      roomList.appendChild(el);
+      return;
+    }
+    entries.sort((a,b) => a[0].localeCompare(b[0]));
+    entries.forEach(([name, count]) => {
+      const el = document.createElement('div');
+      el.className = 'room-item' + (name === currentRoom ? ' active' : '');
+      el.innerHTML = `<span class="hash">#</span><span>${escHtml(name)}</span><span class="room-count">${count}</span>`;
+      el.addEventListener('click', () => {
+        if (name !== currentRoom) send({ type: 'join_room', room: name });
+      });
+      roomList.appendChild(el);
+    });
+  }
+
+  // ── UI: Üyeler ──
+  function renderMembers() {
+    memberList.innerHTML = '';
+    members.forEach(m => {
+      const el = document.createElement('div');
+      el.className = 'member-item' + (m === username ? ' me' : '');
+      el.innerHTML = `<span class="dot"></span><span>${escHtml(m)}${m === username ? ' (sen)' : ''}</span>`;
+      memberList.appendChild(el);
+    });
+  }
+
+  // ── UI: Mesaj ekle ──
+  let lastSender = null;
+
+  function appendMessage(data) {
+    const isSelf = data.username === username;
+    const showName = data.username !== lastSender;
+    lastSender = data.username;
+
+    const row = document.createElement('div');
+    row.className = 'msg-row' + (isSelf ? ' self' : '');
+
+    const initial = data.username[0].toUpperCase();
+    const avatarHtml = showName ? `<div class="avatar">${initial}</div>` : `<div style="width:32px;flex-shrink:0"></div>`;
+
+    row.innerHTML = `
+      ${avatarHtml}
+      <div class="bubble-wrap">
+        ${showName ? `<div class="sender-name">${escHtml(data.username)}</div>` : ''}
+        <div class="bubble">${escHtml(data.text)}</div>
+        <div class="msg-time">${data.time}</div>
+      </div>
+    `;
+    messages.appendChild(row);
+    scrollBottom();
+  }
+
+  function appendSystem(msg) {
+    lastSender = null;
+    const el = document.createElement('div');
+    el.className = 'system-msg';
+    el.textContent = msg;
+    messages.appendChild(el);
+    scrollBottom();
+  }
+
+  function scrollBottom() {
+    messages.scrollTop = messages.scrollHeight;
+  }
+
+  function escHtml(s) {
+    return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+
+  // ── Giriş ──
+  function doLogin() {
+    const name = loginInput.value.trim();
+    if (!name) { errorMsg.textContent = 'Kullanıcı adı boş olamaz.'; return; }
+    username = name;
+    errorMsg.textContent = '';
+    send({ type: 'set_username', username });
+  }
+
+  loginBtn.addEventListener('click', doLogin);
+  loginInput.addEventListener('keydown', e => { if (e.key === 'Enter') doLogin(); });
+
+  // ── Oda oluştur ──
+  btnCreate.addEventListener('click', () => {
+    const name = newRoomInput.value.trim();
+    if (!name) return;
+    newRoomInput.value = '';
+    send({ type: 'join_room', room: name });
+  });
+  newRoomInput.addEventListener('keydown', e => {
+    if (e.key === 'Enter') btnCreate.click();
+  });
+
+  // ── Mesaj gönder ──
+  function sendMessage() {
+    const text = msgInput.value.trim();
+    if (!text || !currentRoom) return;
+    send({ type: 'message', text });
+    msgInput.value = '';
+  }
+
+  sendBtn.addEventListener('click', sendMessage);
+  msgInput.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+  });
+
+  // ── Başlat ──
+  connect();
+</script>
+</body>
+</html>
